@@ -1,0 +1,29 @@
+# Usa o listener local do MySQL já instalado. Nenhum segundo banco é criado em Docker.
+name: contaaki-fisico
+services:
+  api:
+    build: ./backend
+    network_mode: host
+    env_file:
+      - ./backend/.env
+    environment:
+      API_BIND: 127.0.0.1
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/saude/',timeout=3).close()"]
+      interval: 4s
+      timeout: 5s
+      retries: 30
+  expo:
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      EXPO_PUBLIC_API_URL: http://127.0.0.1:8000/api
+    ports:
+      - "127.0.0.1:8081:8081"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/status').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 35

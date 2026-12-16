@@ -1,0 +1,28 @@
+# Testes de integração em MySQL isolado, sem portas ou volumes persistentes.
+name: contaaki-testes
+services:
+  mysql-teste:
+    image: mysql:8.4
+    tmpfs:
+      - /var/lib/mysql
+    environment:
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_ROOT_PASSWORD: ${SENHA_MYSQL_TESTE:?Configure o arquivo de teste}
+      MYSQL_DATABASE: contaaki_qa
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 -u root contaaki_qa -e "SELECT 1"']
+      interval: 4s
+      timeout: 5s
+      retries: 50
+  testes:
+    build: ./backend
+    depends_on:
+      mysql-teste:
+        condition: service_healthy
+    environment:
+      MYSQL_DATABASE: contaaki_qa
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${SENHA_MYSQL_TESTE:?Configure o arquivo de teste}
+      MYSQL_HOST: mysql-teste
+      DJANGO_SECRET_KEY: ${CHAVE_TESTE:?Configure o arquivo de teste}
+    command: ["sh", "-ec", "python manage.py migrate --noinput && python manage.py makemigrations --check --dry-run && python manage.py test -v 2 --noinput"]
